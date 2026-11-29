@@ -1,5 +1,14 @@
 # WGDashboard Monitor pour Home Assistant
 
+[![Release](https://img.shields.io/github/v/release/Marlboro62/wgdashboard_monitor)](https://github.com/Marlboro62/wgdashboard_monitor/releases)
+[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz/)
+[![Marketplace Default](https://img.shields.io/badge/Marketplace-Default-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
+[![Licence](https://img.shields.io/github/license/Marlboro62/wgdashboard_monitor)](LICENSE)
+[![Home Assistant 2024.11+](https://img.shields.io/badge/Home%20Assistant-2024.11%2B-41BDF5.svg)](https://www.home-assistant.io/)
+
+[![CI](https://img.shields.io/github/actions/workflow/status/Marlboro62/wgdashboard_monitor/validate.yml?branch=main&label=CI)](https://github.com/Marlboro62/wgdashboard_monitor/actions/workflows/validate.yml)
+[![Activité des commits](https://img.shields.io/github/commit-activity/y/Marlboro62/wgdashboard_monitor)](https://github.com/Marlboro62/wgdashboard_monitor/commits/main)
+
 <p>
   ☕ <strong>Si cette carte vous est utile, vous pouvez soutenir le projet :</strong>
 </p>
