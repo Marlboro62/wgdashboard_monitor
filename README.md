@@ -81,3 +81,7 @@ La documentation publique de WGDashboard est encore incomplète et le format JSO
 ## Ping et traceroute par device
 
 Cette intégration ne fait pas de ping/traceroute elle-même (WGDashboard n'expose pas ça par API). Combinez-la avec l'intégration native **Ping (ICMP)** de Home Assistant sur les IP de vos peers pour avoir la latence en direct.
+
+## Licence
+
+[MIT](LICENSE) © 2026 Marlboro62
