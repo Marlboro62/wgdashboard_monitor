@@ -48,11 +48,12 @@ def _normalize_peer(peer: dict[str, Any]) -> dict[str, Any]:
     last_handshake_raw = _peer_field(peer, "latest_handshake", "LatestHandshake")
     endpoint = _peer_field(peer, "endpoint", "Endpoint", default="")
     status = _peer_field(peer, "status", "Status")
-    # cumu_receive/cumu_sent are the lifetime totals shown on the peer cards
-    # in the UI. total_receive/total_sent exist too but track something much
-    # smaller (looks like the current session only) - not what we want here.
-    total_receive = _peer_field(peer, "cumu_receive", "total_receive", default=0)
-    total_sent = _peer_field(peer, "cumu_sent", "total_sent", default=0)
+    # WGDashboard keeps two counters per peer: total_* is the current WireGuard
+    # session, cumu_* the previous ones (total_* is moved there when WireGuard
+    # resets its counters). The lifetime total is their sum, as WGDashboard
+    # itself computes it; it keeps increasing across WireGuard restarts.
+    total_receive = _to_float(peer.get("cumu_receive")) + _to_float(peer.get("total_receive"))
+    total_sent = _to_float(peer.get("cumu_sent")) + _to_float(peer.get("total_sent"))
     allowed_ips = _peer_field(peer, "allowed_ip", "AllowedIPs", default="")
 
     last_handshake = _parse_elapsed_to_timestamp(last_handshake_raw)
@@ -70,8 +71,8 @@ def _normalize_peer(peer: dict[str, Any]) -> dict[str, Any]:
         "endpoint": endpoint,
         "allowed_ips": allowed_ips,
         "last_handshake": last_handshake,
-        "total_receive_gb": _to_float(total_receive),
-        "total_sent_gb": _to_float(total_sent),
+        "total_receive_gb": total_receive,
+        "total_sent_gb": total_sent,
         "online": online,
     }
 

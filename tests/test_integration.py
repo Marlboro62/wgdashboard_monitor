@@ -67,6 +67,31 @@ async def test_peers_and_new_peer(hass: HomeAssistant, aioclient_mock: AiohttpCl
     assert new and hass.states.get(new).state == "off"
 
 
+async def test_data_includes_current_session(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """Données = sessions précédentes (cumu_*) + session en cours (total_*), sans recul au redémarrage de WireGuard."""
+    aioclient_mock.get(INFO, json=_info({**_peer("AAA=", "Phone"), "total_receive": 0.5, "total_sent": 0.125}))
+    entry = await _setup(hass)
+    reg = er.async_get(hass)
+
+    def gb(direction: str) -> float:
+        return float(hass.states.get(reg.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_AAA=_{direction}")).state)
+
+    assert (gb("receive"), gb("sent")) == (2.0, 0.375)
+
+    async def refresh(**counters: float) -> None:
+        aioclient_mock.clear_requests()
+        aioclient_mock.get(INFO, json=_info({**_peer("AAA=", "Phone"), **counters}))
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+
+    # la session en cours avance alors que cumu_* ne bouge pas
+    await refresh(total_receive=1.0, total_sent=0.25)
+    assert (gb("receive"), gb("sent")) == (2.5, 0.5)
+    # WireGuard redémarre : WGDashboard verse total_* dans cumu_* et remet total_* à 0
+    await refresh(cumu_receive=2.5, cumu_sent=0.5, total_receive=0, total_sent=0)
+    assert (gb("receive"), gb("sent")) == (2.5, 0.5)
+
+
 async def test_rejected_api_key_starts_reauth(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     aioclient_mock.get(INFO, status=401)
     entry = MockConfigEntry(domain=DOMAIN, unique_id=f"{HOST}_wg0", data=DATA)
