@@ -1,6 +1,9 @@
 {
   "domain": "wgdashboard_monitor",
   "name": "WGDashboard Monitor",
+  "categories": [
+    "computers_network.routers_network"
+  ],
   "codeowners": [
     "@Marlboro62"
   ],
