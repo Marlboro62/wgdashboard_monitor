@@ -57,12 +57,12 @@ Intégration custom pour suivre l'état de vos peers WireGuard : qui est connect
 
 ## Installation
 
-### Avec HACS (recommandé)
+### Avec le Marketplace (recommandé)
 
-1. Dans HACS, cherchez **WGDashboard Monitor** et installez-la.
+1. Dans le **Marketplace** de Home Assistant, cherchez **WGDashboard Monitor** et installez-la.
 2. Redémarrez Home Assistant.
 
-Si l'intégration n'apparaît pas encore dans la recherche de HACS, ajoutez le dépôt à la main : menu **⋮** → **Dépôts personnalisés**, adresse `https://github.com/Marlboro62/wgdashboard_monitor`, type **Intégration**, puis cherchez **WGDashboard Monitor**.
+Si l'intégration n'apparaît pas encore dans la recherche du Marketplace, ajoutez le dépôt à la main : menu **⋮** → **Dépôts personnalisés**, adresse `https://github.com/Marlboro62/wgdashboard_monitor`, type **Intégration**, puis cherchez **WGDashboard Monitor**.
 
 ## Configuration
 
