@@ -1,6 +1,10 @@
 """Configuration, entités des peers (ajoutés en cours de route), clé API refusée, diagnostics."""
 from __future__ import annotations
 
+import time
+from datetime import datetime, timezone
+from unittest.mock import AsyncMock, patch
+
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -10,6 +14,11 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClien
 
 from custom_components.wgdashboard_monitor.const import DOMAIN
 from custom_components.wgdashboard_monitor.diagnostics import async_get_config_entry_diagnostics
+from custom_components.wgdashboard_monitor.ssh_wg import (
+    parse_uci_descriptions,
+    parse_wg_dump,
+    valid_interface,
+)
 
 HOST = "http://wg.test:10086"
 INFO = f"{HOST}/api/getWireguardConfigurationInfo?configurationName=wg0"
@@ -36,18 +45,124 @@ async def _setup(hass: HomeAssistant) -> MockConfigEntry:
 async def test_config_flow(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     aioclient_mock.get(f"{HOST}/api/getWireguardConfigurations", json={"status": True, "data": []})
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    assert result["type"] is FlowResultType.MENU
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "wgdashboard"})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {**DATA, "host": f" {HOST}/ "})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"]["host"] == HOST
+    assert result["data"]["source"] == "wgdashboard"
 
 
 async def test_config_flow_errors(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "wgdashboard"})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {**DATA, "host": "wg.test"})
     assert result["errors"] == {"host": "invalid_host"}
     aioclient_mock.get(f"{HOST}/api/getWireguardConfigurations", status=401)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], DATA)
     assert result["errors"] == {"base": "invalid_auth"}
+
+
+def test_parse_wg_dump_and_uci() -> None:
+    """`wg show dump` + UCI descriptions map onto the normalized peer model."""
+    now = int(time.time())
+    dump = "\n".join(
+        [
+            "PRIVKEY=\tSRVPUB=\t51820\toff",  # interface line (4 fields): skipped
+            f"KEY1=\t(none)\t203.0.113.7:51820\t10.0.0.2/32\t{now}\t1000000000\t500000000\t25",
+            "KEY2=\t(none)\t(none)\t10.0.0.3/32\t0\t0\t0\toff",  # never connected
+        ]
+    )
+    uci = "\n".join(
+        [
+            "network.wg0=interface",
+            "network.@wireguard_wg0[0]=wireguard_wg0",
+            "network.@wireguard_wg0[0].public_key='KEY1='",
+            "network.@wireguard_wg0[0].description='Phone'",
+        ]
+    )
+    assert parse_uci_descriptions(uci) == {"KEY1=": "Phone"}
+
+    peers = parse_wg_dump(dump, parse_uci_descriptions(uci))
+    assert len(peers) == 2
+
+    p1, p2 = peers
+    assert p1["id"] == "KEY1=" and p1["name"] == "Phone" and p1["online"] is True
+    assert (p1["total_receive_gb"], p1["total_sent_gb"]) == (1.0, 0.5)
+    assert p1["endpoint"] == "203.0.113.7:51820" and p1["allowed_ips"] == "10.0.0.2/32"
+
+    assert p2["id"] == "KEY2=" and p2["name"] == "KEY2=" and p2["online"] is False
+    assert p2["last_handshake"] is None and p2["endpoint"] == ""
+
+
+def test_valid_interface() -> None:
+    assert valid_interface("wg0") and valid_interface("wg-home.1")
+    assert not valid_interface("wg0; rm -rf /") and not valid_interface("wg 0")
+
+
+async def test_openwrt_config_flow(hass: HomeAssistant) -> None:
+    """Menu → OpenWrt step creates an entry with source=openwrt."""
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "openwrt"})
+
+    # no password and no key -> missing_credentials
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {"host": "192.168.1.1", "port": 22, "username": "root", "password": "", "ssh_key": "", "config_name": "wg0"},
+    )
+    assert result["errors"] == {"base": "missing_credentials"}
+
+    with patch(
+        "custom_components.wgdashboard_monitor.config_flow.OpenWRTClient"
+    ) as mock_client:
+        mock_client.return_value.async_test_connection = AsyncMock(return_value=True)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {"host": "192.168.1.1", "port": 22, "username": "root", "password": "pw", "ssh_key": "", "config_name": "wg0"},
+        )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"]["source"] == "openwrt"
+    assert result["data"]["host"] == "192.168.1.1"
+
+
+async def test_openwrt_source_entities(hass: HomeAssistant) -> None:
+    """The OpenWrt (SSH) source feeds the same sensors as WGDashboard."""
+    peers = [
+        {
+            "id": "KEY1=",
+            "name": "Phone",
+            "endpoint": "203.0.113.7:51820",
+            "allowed_ips": "10.0.0.2/32",
+            "last_handshake": datetime.now(timezone.utc),
+            "total_receive_gb": 1.5,
+            "total_sent_gb": 0.25,
+            "online": True,
+        }
+    ]
+    data = {
+        "source": "openwrt",
+        "host": "192.168.1.1",
+        "port": 22,
+        "username": "root",
+        "password": "pw",
+        "ssh_key": "",
+        "config_name": "wg0",
+    }
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id="openwrt_192.168.1.1_22_wg0", title="WireGuard OpenWrt (wg0)", data=data
+    )
+    entry.add_to_hass(hass)
+    with patch("custom_components.wgdashboard_monitor.OpenWRTClient") as mock_client:
+        mock_client.return_value.async_get_peers = AsyncMock(return_value=peers)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    reg = er.async_get(hass)
+    assert reg.async_get_entity_id("binary_sensor", DOMAIN, f"{entry.entry_id}_KEY1=_connected")
+    count = hass.states.get(
+        reg.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_connected_peers")
+    )
+    assert count.state == "1" and count.attributes["total_peers"] == 1
 
 
 async def test_peers_and_new_peer(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:

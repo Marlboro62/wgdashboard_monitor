@@ -2,6 +2,14 @@
   "config": {
     "step": {
       "user": {
+        "title": "WGDashboard Monitor",
+        "description": "Kies waar WireGuard wordt uitgelezen.",
+        "menu_options": {
+          "wgdashboard": "WGDashboard (REST-API)",
+          "openwrt": "OpenWrt-router (WireGuard via SSH)"
+        }
+      },
+      "wgdashboard": {
         "title": "Verbinden met WGDashboard",
         "data": {
           "host": "Host-URL",
@@ -16,6 +24,26 @@
           "verify_ssl": "Alleen uitzetten voor een HTTPS-adres met een zelfondertekend certificaat"
         }
       },
+      "openwrt": {
+        "title": "OpenWrt-router (SSH)",
+        "description": "WireGuard rechtstreeks van een OpenWrt-router uitlezen via SSH, zonder WGDashboard.",
+        "data": {
+          "host": "Host",
+          "port": "SSH-poort",
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord",
+          "ssh_key": "Privé SSH-sleutel",
+          "config_name": "WireGuard-interface"
+        },
+        "data_description": {
+          "host": "IP of hostnaam van de router, bijvoorbeeld 192.168.1.1",
+          "port": "Meestal 22",
+          "username": "Meestal root",
+          "password": "SSH-wachtwoord (laat leeg als je een privésleutel gebruikt)",
+          "ssh_key": "Privé SSH-sleutel, optioneel, in plaats van een wachtwoord",
+          "config_name": "De WireGuard-interface, meestal wg0"
+        }
+      },
       "reauth_confirm": {
         "title": "Nieuwe WGDashboard-API-sleutel",
         "description": "De API-sleutel voor {host} is geweigerd. Maak een nieuwe aan in WGDashboard (Instellingen → API-sleutel).",
@@ -27,7 +55,9 @@
     "error": {
       "cannot_connect": "Verbinding mislukt. Controleer de host-URL.",
       "invalid_auth": "De API-sleutel is geweigerd.",
-      "invalid_host": "Voer een adres in dat begint met http:// of https://"
+      "invalid_host": "Voer een adres in dat begint met http:// of https://",
+      "invalid_interface": "Voer een geldige WireGuard-interfacenaam in (letters, cijfers, . _ -).",
+      "missing_credentials": "Voer een SSH-wachtwoord of een privésleutel in."
     },
     "abort": {
       "already_configured": "Deze WGDashboard-configuratie is al ingesteld.",

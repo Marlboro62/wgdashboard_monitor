@@ -2,6 +2,14 @@
   "config": {
     "step": {
       "user": {
+        "title": "WGDashboard Monitor",
+        "description": "Choose where to read WireGuard from.",
+        "menu_options": {
+          "wgdashboard": "WGDashboard (REST API)",
+          "openwrt": "OpenWrt router (WireGuard over SSH)"
+        }
+      },
+      "wgdashboard": {
         "title": "Connect to WGDashboard",
         "data": {
           "host": "Host URL",
@@ -16,6 +24,26 @@
           "verify_ssl": "Turn off only for an HTTPS address with a self-signed certificate"
         }
       },
+      "openwrt": {
+        "title": "OpenWrt router (SSH)",
+        "description": "Read WireGuard directly from an OpenWrt router over SSH, without WGDashboard.",
+        "data": {
+          "host": "Host",
+          "port": "SSH port",
+          "username": "Username",
+          "password": "Password",
+          "ssh_key": "SSH private key",
+          "config_name": "WireGuard interface"
+        },
+        "data_description": {
+          "host": "The router's IP or hostname, for example 192.168.1.1",
+          "port": "Usually 22",
+          "username": "Usually root",
+          "password": "SSH password (leave empty if you use a private key)",
+          "ssh_key": "SSH private key, optional, instead of a password",
+          "config_name": "The WireGuard interface, usually wg0"
+        }
+      },
       "reauth_confirm": {
         "title": "New WGDashboard API key",
         "description": "The API key for {host} was rejected. Create a new one in WGDashboard (Settings → API Key).",
@@ -27,7 +55,9 @@
     "error": {
       "cannot_connect": "Failed to connect. Check the host URL.",
       "invalid_auth": "The API key was rejected.",
-      "invalid_host": "Enter an address starting with http:// or https://"
+      "invalid_host": "Enter an address starting with http:// or https://",
+      "invalid_interface": "Enter a valid WireGuard interface name (letters, digits, . _ -).",
+      "missing_credentials": "Enter an SSH password or a private key."
     },
     "abort": {
       "already_configured": "This WGDashboard configuration is already set up.",

@@ -2,6 +2,14 @@
   "config": {
     "step": {
       "user": {
+        "title": "WGDashboard Monitor",
+        "description": "Wybierz, skąd odczytywać WireGuard.",
+        "menu_options": {
+          "wgdashboard": "WGDashboard (API REST)",
+          "openwrt": "Router OpenWrt (WireGuard przez SSH)"
+        }
+      },
+      "wgdashboard": {
         "title": "Połączenie z WGDashboard",
         "data": {
           "host": "Adres WGDashboard",
@@ -16,6 +24,26 @@
           "verify_ssl": "Wyłącz tylko dla adresu HTTPS z certyfikatem samopodpisanym"
         }
       },
+      "openwrt": {
+        "title": "Router OpenWrt (SSH)",
+        "description": "Odczytuj WireGuard bezpośrednio z routera OpenWrt przez SSH, bez WGDashboard.",
+        "data": {
+          "host": "Host",
+          "port": "Port SSH",
+          "username": "Nazwa użytkownika",
+          "password": "Hasło",
+          "ssh_key": "Prywatny klucz SSH",
+          "config_name": "Interfejs WireGuard"
+        },
+        "data_description": {
+          "host": "IP lub nazwa hosta routera, na przykład 192.168.1.1",
+          "port": "Zwykle 22",
+          "username": "Zwykle root",
+          "password": "Hasło SSH (zostaw puste, jeśli używasz klucza prywatnego)",
+          "ssh_key": "Prywatny klucz SSH, opcjonalnie, zamiast hasła",
+          "config_name": "Interfejs WireGuard, zwykle wg0"
+        }
+      },
       "reauth_confirm": {
         "title": "Nowy klucz API WGDashboard",
         "description": "Klucz API dla {host} został odrzucony. Utwórz nowy w WGDashboard (Settings → API Key).",
@@ -27,7 +55,9 @@
     "error": {
       "cannot_connect": "Nie można się połączyć. Sprawdź adres.",
       "invalid_auth": "Klucz API został odrzucony.",
-      "invalid_host": "Podaj adres zaczynający się od http:// lub https://"
+      "invalid_host": "Podaj adres zaczynający się od http:// lub https://",
+      "invalid_interface": "Podaj prawidłową nazwę interfejsu WireGuard (litery, cyfry, . _ -).",
+      "missing_credentials": "Podaj hasło SSH lub klucz prywatny."
     },
     "abort": {
       "already_configured": "Ta konfiguracja WGDashboard jest już dodana.",

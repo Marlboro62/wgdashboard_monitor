@@ -7,10 +7,20 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_API_KEY, CONF_HOST
+from .const import CONF_API_KEY, CONF_HOST, CONF_PASSWORD, CONF_SSH_KEY
 
-# API key, server address, peer keys, endpoints (public IPs) and allowed IPs are never shared
-TO_REDACT = {CONF_API_KEY, CONF_HOST, "id", "endpoint", "allowed_ips", "name"}
+# API key, SSH credentials, server address, peer keys, endpoints (public IPs)
+# and allowed IPs are never shared
+TO_REDACT = {
+    CONF_API_KEY,
+    CONF_HOST,
+    CONF_PASSWORD,
+    CONF_SSH_KEY,
+    "id",
+    "endpoint",
+    "allowed_ips",
+    "name",
+}
 
 
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:

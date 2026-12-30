@@ -5,13 +5,11 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, Sen
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfInformation
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
 from .coordinator import WGDashboardCoordinator
-from .entity import WGDashboardPeerEntity
+from .entity import WGDashboardPeerEntity, device_info
 
 
 async def async_setup_entry(
@@ -39,15 +37,6 @@ async def async_setup_entry(
     entry.async_on_unload(coordinator.async_add_listener(_add_new_peers))
 
 
-def _device_info(entry: ConfigEntry) -> DeviceInfo:
-    return DeviceInfo(
-        identifiers={(DOMAIN, entry.entry_id)},
-        name=entry.title,
-        manufacturer="WGDashboard",
-        model="WireGuard VPN",
-    )
-
-
 class WGDashboardConnectedCountSensor(CoordinatorEntity[WGDashboardCoordinator], SensorEntity):
     """Number of peers currently connected."""
 
@@ -59,7 +48,7 @@ class WGDashboardConnectedCountSensor(CoordinatorEntity[WGDashboardCoordinator],
     def __init__(self, coordinator: WGDashboardCoordinator, entry: ConfigEntry) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = f"{entry.entry_id}_connected_peers"
-        self._attr_device_info = _device_info(entry)
+        self._attr_device_info = device_info(entry)
 
     @property
     def native_value(self) -> int:
@@ -80,7 +69,7 @@ class WGDashboardPeerHandshakeSensor(WGDashboardPeerEntity, SensorEntity):
     def __init__(self, coordinator: WGDashboardCoordinator, entry: ConfigEntry, peer_id: str) -> None:
         super().__init__(coordinator, peer_id)
         self._attr_unique_id = f"{entry.entry_id}_{peer_id}_last_handshake"
-        self._attr_device_info = _device_info(entry)
+        self._attr_device_info = device_info(entry)
 
     @property
     def native_value(self):
@@ -110,7 +99,7 @@ class WGDashboardPeerDataSensor(WGDashboardPeerEntity, SensorEntity):
         self._attr_translation_key = "data_received" if direction == "receive" else "data_sent"
         self._attr_icon = "mdi:download-network" if direction == "receive" else "mdi:upload-network"
         self._attr_unique_id = f"{entry.entry_id}_{peer_id}_{direction}"
-        self._attr_device_info = _device_info(entry)
+        self._attr_device_info = device_info(entry)
 
     @property
     def native_value(self) -> float | None:

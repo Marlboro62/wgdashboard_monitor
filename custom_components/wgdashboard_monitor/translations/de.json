@@ -2,6 +2,14 @@
   "config": {
     "step": {
       "user": {
+        "title": "WGDashboard Monitor",
+        "description": "Wähle, woher WireGuard gelesen wird.",
+        "menu_options": {
+          "wgdashboard": "WGDashboard (REST-API)",
+          "openwrt": "OpenWrt-Router (WireGuard über SSH)"
+        }
+      },
+      "wgdashboard": {
         "title": "Mit WGDashboard verbinden",
         "data": {
           "host": "Host-URL",
@@ -16,6 +24,26 @@
           "verify_ssl": "Nur für eine HTTPS-Adresse mit selbstsigniertem Zertifikat ausschalten"
         }
       },
+      "openwrt": {
+        "title": "OpenWrt-Router (SSH)",
+        "description": "WireGuard direkt von einem OpenWrt-Router über SSH lesen, ohne WGDashboard.",
+        "data": {
+          "host": "Host",
+          "port": "SSH-Port",
+          "username": "Benutzername",
+          "password": "Passwort",
+          "ssh_key": "Privater SSH-Schlüssel",
+          "config_name": "WireGuard-Schnittstelle"
+        },
+        "data_description": {
+          "host": "IP oder Hostname des Routers, zum Beispiel 192.168.1.1",
+          "port": "Meist 22",
+          "username": "Meist root",
+          "password": "SSH-Passwort (leer lassen, wenn ein privater Schlüssel verwendet wird)",
+          "ssh_key": "Privater SSH-Schlüssel, optional, statt eines Passworts",
+          "config_name": "Die WireGuard-Schnittstelle, meist wg0"
+        }
+      },
       "reauth_confirm": {
         "title": "Neuer WGDashboard-API-Schlüssel",
         "description": "Der API-Schlüssel für {host} wurde abgelehnt. Erstelle in WGDashboard einen neuen (Einstellungen → API-Schlüssel).",
@@ -27,7 +55,9 @@
     "error": {
       "cannot_connect": "Verbindung fehlgeschlagen. Prüfe die Host-URL.",
       "invalid_auth": "Der API-Schlüssel wurde abgelehnt.",
-      "invalid_host": "Gib eine Adresse ein, die mit http:// oder https:// beginnt"
+      "invalid_host": "Gib eine Adresse ein, die mit http:// oder https:// beginnt",
+      "invalid_interface": "Gib einen gültigen WireGuard-Schnittstellennamen ein (Buchstaben, Ziffern, . _ -).",
+      "missing_credentials": "Gib ein SSH-Passwort oder einen privaten Schlüssel ein."
     },
     "abort": {
       "already_configured": "Diese WGDashboard-Konfiguration ist bereits eingerichtet.",

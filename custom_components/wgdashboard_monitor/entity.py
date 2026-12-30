@@ -1,10 +1,24 @@
 """Base entity for the peers of WGDashboard Monitor."""
 from __future__ import annotations
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import callback
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .const import CONF_SOURCE, DEFAULT_SOURCE, DOMAIN, SOURCE_OPENWRT
 from .coordinator import WGDashboardCoordinator
+
+
+def device_info(entry: ConfigEntry) -> DeviceInfo:
+    """One HA device per config entry; the manufacturer reflects the data source."""
+    source = entry.data.get(CONF_SOURCE, DEFAULT_SOURCE)
+    return DeviceInfo(
+        identifiers={(DOMAIN, entry.entry_id)},
+        name=entry.title,
+        manufacturer="OpenWrt" if source == SOURCE_OPENWRT else "WGDashboard",
+        model="WireGuard VPN",
+    )
 
 
 class WGDashboardPeerEntity(CoordinatorEntity[WGDashboardCoordinator]):

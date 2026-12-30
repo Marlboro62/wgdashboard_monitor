@@ -2,6 +2,14 @@
   "config": {
     "step": {
       "user": {
+        "title": "WGDashboard Monitor",
+        "description": "Choisissez d'où lire WireGuard.",
+        "menu_options": {
+          "wgdashboard": "WGDashboard (API REST)",
+          "openwrt": "Routeur OpenWrt (WireGuard en SSH)"
+        }
+      },
+      "wgdashboard": {
         "title": "Connexion à WGDashboard",
         "data": {
           "host": "Adresse de WGDashboard",
@@ -16,6 +24,26 @@
           "verify_ssl": "À décocher uniquement pour une adresse HTTPS avec un certificat auto-signé"
         }
       },
+      "openwrt": {
+        "title": "Routeur OpenWrt (SSH)",
+        "description": "Lire WireGuard directement sur un routeur OpenWrt en SSH, sans WGDashboard.",
+        "data": {
+          "host": "Hôte",
+          "port": "Port SSH",
+          "username": "Utilisateur",
+          "password": "Mot de passe",
+          "ssh_key": "Clé privée SSH",
+          "config_name": "Interface WireGuard"
+        },
+        "data_description": {
+          "host": "IP ou nom d'hôte du routeur, par exemple 192.168.1.1",
+          "port": "En général 22",
+          "username": "En général root",
+          "password": "Mot de passe SSH (laissez vide si vous utilisez une clé privée)",
+          "ssh_key": "Clé privée SSH, facultative, à la place d'un mot de passe",
+          "config_name": "L'interface WireGuard, en général wg0"
+        }
+      },
       "reauth_confirm": {
         "title": "Nouvelle clé API WGDashboard",
         "description": "La clé API de {host} a été refusée. Créez-en une nouvelle dans WGDashboard (Settings → API Key).",
@@ -27,7 +55,9 @@
     "error": {
       "cannot_connect": "Connexion impossible. Vérifiez l'adresse.",
       "invalid_auth": "La clé API a été refusée.",
-      "invalid_host": "Indiquez une adresse qui commence par http:// ou https://"
+      "invalid_host": "Indiquez une adresse qui commence par http:// ou https://",
+      "invalid_interface": "Indiquez un nom d'interface WireGuard valide (lettres, chiffres, . _ -).",
+      "missing_credentials": "Indiquez un mot de passe SSH ou une clé privée."
     },
     "abort": {
       "already_configured": "Cette configuration WGDashboard est déjà ajoutée.",

@@ -12,7 +12,8 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import WGDashboardApiError, WGDashboardAuthError, WGDashboardClient
-from .const import DEFAULT_SCAN_INTERVAL
+from .const import DEFAULT_SCAN_INTERVAL, DEFAULT_SOURCE, SOURCE_OPENWRT
+from .ssh_wg import OpenWRTAuthError, OpenWRTClient, OpenWRTError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -115,7 +116,12 @@ class WGDashboardCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Polls WGDashboard and exposes normalized peer data."""
 
     def __init__(
-        self, hass: HomeAssistant, entry: ConfigEntry, client: WGDashboardClient, config_name: str
+        self,
+        hass: HomeAssistant,
+        entry: ConfigEntry,
+        client: WGDashboardClient | OpenWRTClient,
+        config_name: str,
+        source: str = DEFAULT_SOURCE,
     ) -> None:
         super().__init__(
             hass,
@@ -126,24 +132,22 @@ class WGDashboardCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self._client = client
         self._config_name = config_name
+        self._source = source
 
     async def _async_update_data(self) -> dict[str, Any]:
-        try:
-            payload = await self._client.async_get_configuration_info(self._config_name)
-        except WGDashboardAuthError as err:
-            raise ConfigEntryAuthFailed(str(err)) from err
-        except WGDashboardApiError as err:
-            raise UpdateFailed(str(err)) from err
-        peers_raw = _find_peer_list(payload)
-        peers = {p["id"]: p for p in (_normalize_peer(p) for p in peers_raw)}
-        # Jamais la réponse brute : elle contient les clés privées et partagées des peers.
-        # Seuls le nombre de peers et les noms des champs reçus (sans leurs valeurs) sont journalisés.
+        if self._source == SOURCE_OPENWRT:
+            peers_list = await self._fetch_openwrt()
+        else:
+            peers_list = await self._fetch_wgdashboard()
+        peers = {p["id"]: p for p in peers_list}
+        # Jamais la réponse brute : elle contient les clés publiques, endpoints et IP des peers.
+        # Seuls les compteurs sont journalisés.
         _LOGGER.debug(
-            "WGDashboard %s: %d peers, %d connected, peer fields: %s",
+            "WireGuard %s (%s): %d peers, %d connected",
             self._config_name,
+            self._source,
             len(peers),
             sum(1 for p in peers.values() if p["online"]),
-            sorted({str(k) for raw in peers_raw if isinstance(raw, dict) for k in raw}),
         )
 
         return {
@@ -152,4 +156,28 @@ class WGDashboardCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "total_peers": len(peers),
             "connected_peers": sum(1 for p in peers.values() if p["online"]),
         }
+
+    async def _fetch_wgdashboard(self) -> list[dict[str, Any]]:
+        try:
+            payload = await self._client.async_get_configuration_info(self._config_name)
+        except WGDashboardAuthError as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
+        except WGDashboardApiError as err:
+            raise UpdateFailed(str(err)) from err
+        peers_raw = _find_peer_list(payload)
+        # Noms des champs reçus (sans valeurs) pour diagnostiquer la forme JSON de WGDashboard.
+        _LOGGER.debug(
+            "WGDashboard peer fields: %s",
+            sorted({str(k) for raw in peers_raw if isinstance(raw, dict) for k in raw}),
+        )
+        return [_normalize_peer(p) for p in peers_raw]
+
+    async def _fetch_openwrt(self) -> list[dict[str, Any]]:
+        try:
+            return await self._client.async_get_peers(self._config_name)
+        except OpenWRTAuthError as err:
+            # Pas de flux de ré-auth pour le SSH : on remonte un échec normal.
+            raise UpdateFailed(f"SSH authentication failed: {err}") from err
+        except OpenWRTError as err:
+            raise UpdateFailed(str(err)) from err
 

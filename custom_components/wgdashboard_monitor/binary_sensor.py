@@ -4,12 +4,10 @@ from __future__ import annotations
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN
 from .coordinator import WGDashboardCoordinator
-from .entity import WGDashboardPeerEntity
+from .entity import WGDashboardPeerEntity, device_info
 
 
 async def async_setup_entry(
@@ -39,12 +37,7 @@ class WGDashboardPeerConnectedSensor(WGDashboardPeerEntity, BinarySensorEntity):
     def __init__(self, coordinator: WGDashboardCoordinator, entry: ConfigEntry, peer_id: str) -> None:
         super().__init__(coordinator, peer_id)
         self._attr_unique_id = f"{entry.entry_id}_{peer_id}_connected"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer="WGDashboard",
-            model="WireGuard VPN",
-        )
+        self._attr_device_info = device_info(entry)
 
     @property
     def is_on(self) -> bool:

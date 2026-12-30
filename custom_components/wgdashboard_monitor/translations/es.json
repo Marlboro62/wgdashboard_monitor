@@ -2,6 +2,14 @@
   "config": {
     "step": {
       "user": {
+        "title": "WGDashboard Monitor",
+        "description": "Elige de dónde leer WireGuard.",
+        "menu_options": {
+          "wgdashboard": "WGDashboard (API REST)",
+          "openwrt": "Router OpenWrt (WireGuard por SSH)"
+        }
+      },
+      "wgdashboard": {
         "title": "Conectar con WGDashboard",
         "data": {
           "host": "URL del host",
@@ -16,6 +24,26 @@
           "verify_ssl": "Desactívalo solo para una dirección HTTPS con certificado autofirmado"
         }
       },
+      "openwrt": {
+        "title": "Router OpenWrt (SSH)",
+        "description": "Lee WireGuard directamente de un router OpenWrt por SSH, sin WGDashboard.",
+        "data": {
+          "host": "Host",
+          "port": "Puerto SSH",
+          "username": "Usuario",
+          "password": "Contraseña",
+          "ssh_key": "Clave privada SSH",
+          "config_name": "Interfaz WireGuard"
+        },
+        "data_description": {
+          "host": "IP o nombre de host del router, por ejemplo 192.168.1.1",
+          "port": "Normalmente 22",
+          "username": "Normalmente root",
+          "password": "Contraseña SSH (déjala vacía si usas una clave privada)",
+          "ssh_key": "Clave privada SSH, opcional, en lugar de una contraseña",
+          "config_name": "La interfaz WireGuard, normalmente wg0"
+        }
+      },
       "reauth_confirm": {
         "title": "Nueva clave de API de WGDashboard",
         "description": "Se rechazó la clave de API de {host}. Crea una nueva en WGDashboard (Ajustes → Clave de API).",
@@ -27,7 +55,9 @@
     "error": {
       "cannot_connect": "No se pudo conectar. Comprueba la URL del host.",
       "invalid_auth": "Se rechazó la clave de API.",
-      "invalid_host": "Introduce una dirección que empiece por http:// o https://"
+      "invalid_host": "Introduce una dirección que empiece por http:// o https://",
+      "invalid_interface": "Introduce un nombre de interfaz WireGuard válido (letras, dígitos, . _ -).",
+      "missing_credentials": "Introduce una contraseña SSH o una clave privada."
     },
     "abort": {
       "already_configured": "Esta configuración de WGDashboard ya está configurada.",

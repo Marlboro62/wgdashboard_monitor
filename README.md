@@ -37,10 +37,14 @@
   ></a>
 </div>
 
-Intégration custom pour suivre l'état de vos peers WireGuard via [WGDashboard](https://github.com/donaldzou/WGDashboard) : qui est connecté, dernier handshake, volume de données échangées.
+Intégration custom pour suivre l'état de vos peers WireGuard : qui est connecté, dernier handshake, volume de données échangées. Deux sources de données au choix :
+
+- **WGDashboard** (API REST) — via [WGDashboard](https://github.com/donaldzou/WGDashboard) ;
+- **Routeur OpenWrt** (WireGuard en SSH) — lecture directe sur le routeur, **sans WGDashboard** (depuis la `0.5.0`).
 
 ## Fonctionnalités
 
+- **Deux sources** : WGDashboard (API REST) ou routeur OpenWrt (en SSH, via `wg show`) — mêmes capteurs dans les deux cas
 - 1 `binary_sensor` par peer : connecté / déconnecté (basé sur la fraîcheur du dernier handshake)
 - 1 `sensor` "dernier handshake" par peer (horodatage)
 - 2 `sensor` de volume de données par peer (reçu / envoyé)
@@ -62,13 +66,28 @@ Si l'intégration n'apparaît pas encore dans la recherche de HACS, ajoutez le d
 
 ## Configuration
 
+Dans Home Assistant : **Paramètres → Appareils et services → Ajouter une intégration** → *WGDashboard Monitor*, puis **choisir la source**.
+
+### Source WGDashboard (API REST)
+
 1. Sur votre WGDashboard : **Settings** → tout en bas → activer **API Key** → **Create**
-2. Dans Home Assistant : **Paramètres → Appareils et services → Ajouter une intégration** → *WGDashboard Monitor*
-3. Renseigner :
+2. Choisir **WGDashboard (API REST)** et renseigner :
    - **Host URL** : ex. `http://192.168.1.14:10086`
    - **API key** : la clé créée à l'étape 1
    - **Config name** : le nom de votre configuration WireGuard (généralement `wg0`)
    - **Vérifier le certificat SSL** : à décocher seulement pour une adresse `https://` avec un certificat auto-signé
+
+### Source Routeur OpenWrt (WireGuard en SSH)
+
+Pour un WireGuard qui tourne **directement sur un routeur OpenWrt**, sans WGDashboard. Choisir **Routeur OpenWrt (WireGuard en SSH)** et renseigner :
+
+- **Host** : IP ou nom d'hôte du routeur, ex. `192.168.1.1`
+- **Port SSH** : généralement `22`
+- **Utilisateur** : généralement `root`
+- **Mot de passe** *ou* **Clé privée SSH** (au moins l'un des deux)
+- **Interface WireGuard** : généralement `wg0`
+
+L'intégration lit `wg show <interface> dump` par SSH. Les **noms des peers** proviennent du champ `description` de chaque peer dans la config du routeur (ce que vous saisissez dans LuCI) ; à défaut, le début de la clé publique est utilisé. Assurez-vous que l'accès SSH est activé sur le routeur et que le paquet `wireguard-tools` (commande `wg`) est présent.
 
 ## Gérer un serveur WireGuard de secours
 
