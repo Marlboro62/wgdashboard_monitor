@@ -60,7 +60,11 @@ class WGDashboardConnectedCountSensor(CoordinatorEntity[WGDashboardCoordinator],
 
 
 class WGDashboardPeerHandshakeSensor(WGDashboardPeerEntity, SensorEntity):
-    """Last handshake timestamp for one peer."""
+    """Last handshake timestamp for one peer.
+
+    No address in the attributes: every Home Assistant account can read them.
+    Administrators get the addresses through the websocket command.
+    """
 
     _attr_device_class = SensorDeviceClass.TIMESTAMP
     _attr_icon = "mdi:handshake"
@@ -74,14 +78,6 @@ class WGDashboardPeerHandshakeSensor(WGDashboardPeerEntity, SensorEntity):
     @property
     def native_value(self):
         return self._peer.get("last_handshake")
-
-    @property
-    def extra_state_attributes(self) -> dict:
-        peer = self._peer
-        return {
-            "endpoint": peer.get("endpoint"),
-            "allowed_ips": peer.get("allowed_ips"),
-        }
 
 
 class WGDashboardPeerDataSensor(WGDashboardPeerEntity, SensorEntity):
