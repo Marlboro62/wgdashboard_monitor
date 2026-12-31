@@ -1,7 +1,6 @@
 # WGDashboard Monitor pour Home Assistant
 
 [![Release](https://img.shields.io/github/v/release/Marlboro62/wgdashboard_monitor)](https://github.com/Marlboro62/wgdashboard_monitor/releases)
-[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz/)
 [![Marketplace Default](https://img.shields.io/badge/Marketplace-Default-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
 [![Licence](https://img.shields.io/github/license/Marlboro62/wgdashboard_monitor)](LICENSE)
 [![Home Assistant 2024.11+](https://img.shields.io/badge/Home%20Assistant-2024.11%2B-41BDF5.svg)](https://www.home-assistant.io/)
@@ -62,8 +61,6 @@ Intégration custom pour suivre l'état de vos peers WireGuard : qui est connect
 
 1. Dans le **Marketplace** de Home Assistant, cherchez **WGDashboard Monitor** et installez-la.
 2. Redémarrez Home Assistant.
-
-Si l'intégration n'apparaît pas encore dans la recherche du Marketplace, ajoutez le dépôt à la main : menu **⋮** → **Dépôts personnalisés**, adresse `https://github.com/Marlboro62/wgdashboard_monitor`, type **Intégration**, puis cherchez **WGDashboard Monitor**.
 
 ## Configuration
 
