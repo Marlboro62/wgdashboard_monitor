@@ -51,6 +51,7 @@ Intégration custom pour suivre l'état de vos peers WireGuard : qui est connect
 - 1 `sensor` global "peers connectés / total"
 - Un peer ajouté dans WGDashboard reçoit ses entités sans redémarrage ; un peer supprimé devient indisponible
 - Clé API refusée : Home Assistant demande la nouvelle clé (réauthentification), sans supprimer l'intégration
+- Adresse publique et IP VPN des peers réservées aux **administrateurs** (depuis la `0.6.0`) : elles ne sont plus dans les attributs des capteurs, la [carte WireGuard](https://github.com/Marlboro62/serveur-ha-card) les demande à part
 - Diagnostics téléchargeables, sans la clé API, l'adresse du serveur, les clés, IP et noms des peers
 - Configuration 100% via l'UI (pas de YAML requis)
 - Interface en **français**, **anglais**, **polonais**, **allemand**, **espagnol**, **italien** et **néerlandais** : noms des entités et écrans de configuration dans la langue de Home Assistant (Paramètres → Système → Général), par exemple « Téléphone connecté », « Téléphone données reçues ». Les autres langues affichent l'anglais. Les identifiants des entités déjà créées (`binary_sensor.…_connected`) ne changent pas : vos automatisations et cartes continuent de fonctionner. Une nouvelle installation crée ses identifiants dans la langue de Home Assistant

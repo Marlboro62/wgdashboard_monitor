@@ -1,6 +1,7 @@
 """Constants for the WGDashboard Monitor integration."""
 
 DOMAIN = "wgdashboard_monitor"
+WS_PEERS = f"{DOMAIN}/peers"
 
 CONF_HOST = "host"
 CONF_API_KEY = "api_key"

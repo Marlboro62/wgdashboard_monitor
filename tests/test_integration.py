@@ -3,11 +3,14 @@ from __future__ import annotations
 
 import time
 from datetime import datetime, timezone
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
+
+import pytest
 
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
@@ -112,14 +115,18 @@ async def test_openwrt_config_flow(hass: HomeAssistant) -> None:
     )
     assert result["errors"] == {"base": "missing_credentials"}
 
-    with patch(
-        "custom_components.wgdashboard_monitor.config_flow.OpenWRTClient"
-    ) as mock_client:
+    # l'entrée créée démarre aussitôt : aucun vrai SSH pendant le test
+    with (
+        patch("custom_components.wgdashboard_monitor.OpenWRTClient") as setup_client,
+        patch("custom_components.wgdashboard_monitor.config_flow.OpenWRTClient") as mock_client,
+    ):
+        setup_client.return_value.async_get_peers = AsyncMock(return_value=[])
         mock_client.return_value.async_test_connection = AsyncMock(return_value=True)
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"],
             {"host": "192.168.1.1", "port": 22, "username": "root", "password": "pw", "ssh_key": "", "config_name": "wg0"},
         )
+        await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"]["source"] == "openwrt"
     assert result["data"]["host"] == "192.168.1.1"
@@ -230,9 +237,11 @@ async def test_debug_log_has_no_secrets(hass: HomeAssistant, aioclient_mock: Aio
     aioclient_mock.get(INFO, json=_info(peer))
     caplog.set_level("DEBUG", logger="custom_components.wgdashboard_monitor")
     await _setup(hass)
+    # journaux de l'intégration seulement : asyncio peut citer le nom de ce test
+    logged = "\n".join(r.getMessage() for r in caplog.records if "wgdashboard_monitor" in r.name)
     for secret in ("PRIVATEKEYSECRET", "PSKSECRET", "203.0.113.7", "10.0.0.2", "Phone", "secret"):
-        assert secret not in caplog.text
-    assert "1 peers, 1 connected" in caplog.text
+        assert secret not in logged
+    assert "1 peers, 1 connected" in logged
 
 
 async def test_entity_names_follow_language(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
@@ -265,3 +274,27 @@ async def test_entity_names_follow_language(hass: HomeAssistant, aioclient_mock:
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
     assert name("binary_sensor", "AAA=_connected") == "WGDashboard (wg0) Téléphone connecté"
+
+
+async def test_addresses_admin_only(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, hass_admin_user) -> None:
+    """Adresses absentes de tous les états, données par la commande aux seuls administrateurs."""
+    aioclient_mock.get(INFO, json=_info(_peer("AAA=", "Phone"), _peer("BBB=", "Laptop")))
+    entry = await _setup(hass)
+    states = str([(s.state, dict(s.attributes)) for s in hass.states.async_all()])
+    assert "203.0.113.7" not in states and "10.0.0.2" not in states
+
+    handler, _ = hass.data["websocket_api"]["wgdashboard_monitor/peers"]
+    msg = {"id": 1, "type": "wgdashboard_monitor/peers"}
+    with pytest.raises(Unauthorized):
+        handler(hass, Mock(user=Mock(is_admin=False)), msg)
+
+    connection = Mock(user=hass_admin_user)
+    handler(hass, connection, msg)
+    peers = connection.send_result.call_args[0][1]["peers"]
+    assert peers["sensor.wgdashboard_wg0_phone_last_handshake"] == {
+        "endpoint": "203.0.113.7:51820", "allowed_ips": "10.0.0.2/32"}
+    assert len(peers) == 2
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    handler(hass, connection, msg)
+    assert connection.send_result.call_args[0][1] == {"peers": {}}
