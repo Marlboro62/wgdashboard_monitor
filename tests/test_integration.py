@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
@@ -187,6 +187,44 @@ async def test_peers_and_new_peer(hass: HomeAssistant, aioclient_mock: AiohttpCl
     await hass.async_block_till_done()
     new = reg.async_get_entity_id("binary_sensor", DOMAIN, f"{entry.entry_id}_BBB=_connected")
     assert new and hass.states.get(new).state == "off"
+
+
+async def test_last_handshake_is_stable(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """La date ne bouge que pour une vraie connexion, pas avec l'âge de la durée lue (#7)."""
+    start = datetime(2027, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+    clock = patch("custom_components.wgdashboard_monitor.coordinator.datetime", wraps=datetime)
+    with clock as mock_dt:
+
+        def at(seconds: int, hs: str) -> None:
+            mock_dt.now.return_value = start + timedelta(seconds=seconds)
+            aioclient_mock.clear_requests()
+            aioclient_mock.get(INFO, json=_info(_peer("AAA=", "Phone", hs=hs)))
+
+        at(0, "0:10:00")
+        entry = await _setup(hass)
+        sensor = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_AAA=_last_handshake")
+
+        async def poll(seconds: int, hs: str) -> str:
+            at(seconds, hs)
+            await entry.runtime_data.async_refresh()
+            await hass.async_block_till_done()
+            return hass.states.get(sensor).state
+
+        first = hass.states.get(sensor).state
+        assert first == "2027-01-01T11:50:00+00:00"
+        # durée rafraîchie toutes les 10 s, lue toutes les 15 s : écart de 5 s une fois sur deux
+        assert await poll(15, "0:10:10") == first
+        assert await poll(30, "0:10:30") == first
+        assert await poll(45, "0:10:40") == first
+        # durée figée (interface arrêtée)
+        assert await poll(300, "0:10:40") == first
+        # durée plus petite : nouvelle connexion
+        new = await poll(315, "0:00:05")
+        assert new == "2027-01-01T12:05:10+00:00"
+        assert await poll(330, "0:00:15") == new
+        # lectures manquées : durée plus grande, mais connexion plus récente
+        assert await poll(3930, "0:01:00") == "2027-01-01T13:04:30+00:00"
+        assert await poll(3945, "No Handshake") == "unknown"
 
 
 async def test_data_includes_current_session(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
