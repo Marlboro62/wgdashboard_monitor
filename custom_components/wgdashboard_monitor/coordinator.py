@@ -21,6 +21,10 @@ _LOGGER = logging.getLogger(__name__)
 # 4.3.x returns for `latest_handshake`, e.g. "0:01:29" or "1 day, 20:44:15".
 _ELAPSED_RE = re.compile(r"(?:(\d+)\s+days?,\s*)?(\d+):(\d{2}):(\d{2})")
 
+# WGDashboard refreshes the elapsed time every 10 s only, so "now - elapsed" moves
+# by that much between polls. A larger gap is a real handshake, not jitter.
+_HANDSHAKE_JITTER = timedelta(seconds=30)
+
 
 def _find_peer_list(payload: dict[str, Any]) -> list[dict[str, Any]]:
     """Try a few known WGDashboard response shapes to find the peer list."""
@@ -42,8 +46,34 @@ def _peer_field(peer: dict[str, Any], *names: str, default: Any = None) -> Any:
     return default
 
 
-def _normalize_peer(peer: dict[str, Any]) -> dict[str, Any]:
-    """Map a raw WGDashboard peer dict (v4.3.x shape) onto a stable set of fields."""
+def _stable_handshake(
+    elapsed: timedelta | None,
+    previous: tuple[timedelta, datetime] | None,
+    now: datetime,
+) -> datetime | None:
+    """Date of the last handshake, unchanged as long as there was no new one."""
+    if elapsed is None:
+        return None
+    measured = now - elapsed
+    if previous is None:
+        return measured
+    previous_elapsed, previous_handshake = previous
+    if elapsed == previous_elapsed:  # value not refreshed by WGDashboard
+        return previous_handshake
+    # A smaller elapsed time is always a new handshake. A larger one can be too, when
+    # polls were missed in between: the date has then moved by more than the jitter.
+    if elapsed > previous_elapsed and abs(measured - previous_handshake) <= _HANDSHAKE_JITTER:
+        return previous_handshake
+    return measured
+
+
+def _normalize_peer(
+    peer: dict[str, Any], handshakes: dict[str, tuple[timedelta, datetime]]
+) -> dict[str, Any]:
+    """Map a raw WGDashboard peer dict (v4.3.x shape) onto a stable set of fields.
+
+    `handshakes` holds the elapsed time and date of the previous poll, by peer; it is updated here.
+    """
     name = _peer_field(peer, "name", "Name", default="")
     peer_id = _peer_field(peer, "id", "public_key", "PublicKey", default=name or "unknown")
     last_handshake_raw = _peer_field(peer, "latest_handshake", "LatestHandshake")
@@ -57,7 +87,14 @@ def _normalize_peer(peer: dict[str, Any]) -> dict[str, Any]:
     total_sent = _to_float(peer.get("cumu_sent")) + _to_float(peer.get("total_sent"))
     allowed_ips = _peer_field(peer, "allowed_ip", "AllowedIPs", default="")
 
-    last_handshake = _parse_elapsed_to_timestamp(last_handshake_raw)
+    elapsed = _parse_elapsed(last_handshake_raw)
+    last_handshake = _stable_handshake(
+        elapsed, handshakes.get(str(peer_id)), datetime.now(timezone.utc)
+    )
+    if elapsed is None or last_handshake is None:
+        handshakes.pop(str(peer_id), None)
+    else:
+        handshakes[str(peer_id)] = (elapsed, last_handshake)
 
     if isinstance(status, str):
         online = status.strip().lower() == "running"
@@ -85,13 +122,12 @@ def _to_float(value: Any) -> float:
         return 0.0
 
 
-def _parse_elapsed_to_timestamp(value: Any) -> datetime | None:
-    """Turn a WGDashboard 'time since last handshake' string into a datetime.
+def _parse_elapsed(value: Any) -> timedelta | None:
+    """Turn a WGDashboard 'time since last handshake' string into a duration.
 
     WGDashboard returns an elapsed-time string (Python's str(timedelta)
     format), e.g. "0:01:29" or "1 day, 20:44:15", or the literal
-    "No Handshake" when the peer has never connected. We convert that
-    elapsed time into an absolute UTC timestamp for HA's timestamp sensor.
+    "No Handshake" when the peer has never connected.
     """
     if not value or not isinstance(value, str):
         return None
@@ -103,13 +139,12 @@ def _parse_elapsed_to_timestamp(value: Any) -> datetime | None:
         return None
 
     days, hours, minutes, seconds = match.groups()
-    delta = timedelta(
+    return timedelta(
         days=int(days or 0),
         hours=int(hours),
         minutes=int(minutes),
         seconds=int(seconds),
     )
-    return datetime.now(timezone.utc) - delta
 
 
 class WGDashboardCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -133,6 +168,7 @@ class WGDashboardCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._client = client
         self._config_name = config_name
         self._source = source
+        self._handshakes: dict[str, tuple[timedelta, datetime]] = {}
 
     async def _async_update_data(self) -> dict[str, Any]:
         if self._source == SOURCE_OPENWRT:
@@ -170,7 +206,7 @@ class WGDashboardCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "WGDashboard peer fields: %s",
             sorted({str(k) for raw in peers_raw if isinstance(raw, dict) for k in raw}),
         )
-        return [_normalize_peer(p) for p in peers_raw]
+        return [_normalize_peer(p, self._handshakes) for p in peers_raw]
 
     async def _fetch_openwrt(self) -> list[dict[str, Any]]:
         try:
